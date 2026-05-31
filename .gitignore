@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# PyTorch / experiment artifacts (too large for GitHub)
+*.pth
+*.pt
+*.ckpt
+*.pkl
+!**/.gitkeep
+
+# Dataset (download separately — see data/README.md)
+data/LeafNetBinary5/images/
+data/LeafNetBinary5/**/images/
+data/LeafNetBinary5/**/*.jpg
+data/LeafNetBinary5/**/*.png
+data/Retina/
+data/LeafNetBinary10/
+
+# Checkpoints and downloads
+experiments/paper_checkpoints/*.pth
+experiments/paper_runs/**/checkpoint*.pth
+data/tokenizer_weight/
+experiments/.torch_hub/
+
+# Logs from long runs (optional — paper_runs/log.txt are tracked)
+experiments/paper_runs/**/log_file.txt
+
+# OS / LaTeX aux
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.bbl
+docs/report/*.blg
+docs/report/*.synctex.gz
+docs/report/*.fdb_latexmk
+docs/report/*.fls
+
+# Secrets
+.env
+*.pem

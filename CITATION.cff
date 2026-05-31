@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: Federated Self-Supervised Learning for Leaf Disease Classification on LeafNet
+message: If you use this repository, please cite the project report and the original Fed-MAE paper.
+authors:
+  - family-names: Arshid
+    given-names: Mehak
+  - family-names: Azam
+    given-names: Muhammad Raees
+repository-code: https://github.com/roboraees07/Federated-Learning-Framework-with-Self-Supervised-Pretraining-on-LeafNet
+license: MIT
+keywords:
+  - federated learning
+  - self-supervised learning
+  - masked autoencoder
+  - vision transformer
+  - plant disease
+  - LeafNet
+preferred-citation:
+  type: report
+  title: A Federated Learning Framework with Self-Supervised Pretraining for Label-Efficient Leaf Disease Classification
+  authors:
+    - family-names: Arshid
+      given-names: Mehak
+    - family-names: Azam
+      given-names: Muhammad Raees
+  year: 2026
+  institution: Ozyegin University

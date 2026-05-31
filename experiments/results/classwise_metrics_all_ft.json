@@ -1,0 +1,382 @@
+[
+  {
+    "experiment": "imagenet_beit_ft_central",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "central",
+    "accuracy": 0.9737262965501485,
+    "recall_class0": 0.9650445510623715,
+    "recall_class1": 0.9824080420379255,
+    "uar_macro_recall": 0.9737262965501485,
+    "confusion_matrix": [
+      [
+        4224,
+        153
+      ],
+      [
+        77,
+        4300
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_beit_ft_paper_split_1",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_1",
+    "accuracy": 0.8991318254512223,
+    "recall_class0": 0.8131140050262737,
+    "recall_class1": 0.9851496458761709,
+    "uar_macro_recall": 0.8991318254512224,
+    "confusion_matrix": [
+      [
+        3559,
+        818
+      ],
+      [
+        65,
+        4312
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_beit_ft_paper_split_2",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_2",
+    "accuracy": 0.787754169522504,
+    "recall_class0": 0.7973497829563628,
+    "recall_class1": 0.7781585560886451,
+    "uar_macro_recall": 0.787754169522504,
+    "confusion_matrix": [
+      [
+        3490,
+        887
+      ],
+      [
+        971,
+        3406
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_beit_ft_paper_split_3",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_3",
+    "accuracy": 0.8063742289239205,
+    "recall_class0": 0.759195796207448,
+    "recall_class1": 0.853552661640393,
+    "uar_macro_recall": 0.8063742289239205,
+    "confusion_matrix": [
+      [
+        3323,
+        1054
+      ],
+      [
+        641,
+        3736
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_mae_ft_central",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "central",
+    "accuracy": 0.9902901530728809,
+    "recall_class0": 0.9945167923235092,
+    "recall_class1": 0.9860635138222527,
+    "uar_macro_recall": 0.9902901530728809,
+    "confusion_matrix": [
+      [
+        4353,
+        24
+      ],
+      [
+        61,
+        4316
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_mae_ft_paper_split_1",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_1",
+    "accuracy": 0.9797806716929404,
+    "recall_class0": 0.9897189856065799,
+    "recall_class1": 0.969842357779301,
+    "uar_macro_recall": 0.9797806716929405,
+    "confusion_matrix": [
+      [
+        4332,
+        45
+      ],
+      [
+        132,
+        4245
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_mae_ft_paper_split_2",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_2",
+    "accuracy": 0.941855151930546,
+    "recall_class0": 0.9047292666209733,
+    "recall_class1": 0.9789810372401188,
+    "uar_macro_recall": 0.941855151930546,
+    "confusion_matrix": [
+      [
+        3960,
+        417
+      ],
+      [
+        92,
+        4285
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_mae_ft_paper_split_3",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_3",
+    "accuracy": 0.9533927347498287,
+    "recall_class0": 0.9376285126799178,
+    "recall_class1": 0.9691569568197396,
+    "uar_macro_recall": 0.9533927347498287,
+    "confusion_matrix": [
+      [
+        4104,
+        273
+      ],
+      [
+        135,
+        4242
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_supervised_ft_central",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "central",
+    "accuracy": 0.9953164267763308,
+    "recall_class0": 0.9942883253369889,
+    "recall_class1": 0.9963445282156729,
+    "uar_macro_recall": 0.9953164267763308,
+    "confusion_matrix": [
+      [
+        4352,
+        25
+      ],
+      [
+        16,
+        4361
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_supervised_ft_paper_split_1",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_1",
+    "accuracy": 0.9955448937628513,
+    "recall_class0": 0.9945167923235092,
+    "recall_class1": 0.9965729952021933,
+    "uar_macro_recall": 0.9955448937628513,
+    "confusion_matrix": [
+      [
+        4353,
+        24
+      ],
+      [
+        15,
+        4362
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_supervised_ft_paper_split_2",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_2",
+    "accuracy": 0.9946310258167694,
+    "recall_class0": 0.9947452593100297,
+    "recall_class1": 0.9945167923235092,
+    "uar_macro_recall": 0.9946310258167694,
+    "confusion_matrix": [
+      [
+        4354,
+        23
+      ],
+      [
+        24,
+        4353
+      ]
+    ]
+  },
+  {
+    "experiment": "imagenet_supervised_ft_paper_split_3",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_3",
+    "accuracy": 0.9947452593100297,
+    "recall_class0": 0.9947452593100297,
+    "recall_class1": 0.9947452593100297,
+    "uar_macro_recall": 0.9947452593100297,
+    "confusion_matrix": [
+      [
+        4354,
+        23
+      ],
+      [
+        23,
+        4354
+      ]
+    ]
+  },
+  {
+    "experiment": "mae_ft_central",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "central",
+    "accuracy": 0.9864062143020333,
+    "recall_class0": 0.9849211788896505,
+    "recall_class1": 0.9878912497144162,
+    "uar_macro_recall": 0.9864062143020333,
+    "confusion_matrix": [
+      [
+        4311,
+        66
+      ],
+      [
+        53,
+        4324
+      ]
+    ]
+  },
+  {
+    "experiment": "mae_ft_paper_split_1",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_1",
+    "accuracy": 0.9856065798492117,
+    "recall_class0": 0.9842357779300891,
+    "recall_class1": 0.9869773817683345,
+    "uar_macro_recall": 0.9856065798492117,
+    "confusion_matrix": [
+      [
+        4308,
+        69
+      ],
+      [
+        57,
+        4320
+      ]
+    ]
+  },
+  {
+    "experiment": "mae_ft_paper_split_2",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_2",
+    "accuracy": 0.9822938085446653,
+    "recall_class0": 0.9796664381996801,
+    "recall_class1": 0.9849211788896505,
+    "uar_macro_recall": 0.9822938085446653,
+    "confusion_matrix": [
+      [
+        4288,
+        89
+      ],
+      [
+        66,
+        4311
+      ]
+    ]
+  },
+  {
+    "experiment": "mae_ft_paper_split_3",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_3",
+    "accuracy": 0.9829792095042267,
+    "recall_class0": 0.9796664381996801,
+    "recall_class1": 0.9862919808087731,
+    "uar_macro_recall": 0.9829792095042267,
+    "confusion_matrix": [
+      [
+        4288,
+        89
+      ],
+      [
+        60,
+        4317
+      ]
+    ]
+  },
+  {
+    "experiment": "scratch_ft_central",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "central",
+    "accuracy": 0.9584190084532785,
+    "recall_class0": 0.9511080648846242,
+    "recall_class1": 0.9657299520219328,
+    "uar_macro_recall": 0.9584190084532784,
+    "confusion_matrix": [
+      [
+        4163,
+        214
+      ],
+      [
+        150,
+        4227
+      ]
+    ]
+  },
+  {
+    "experiment": "scratch_ft_paper_split_1",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_1",
+    "accuracy": 0.9174091843728581,
+    "recall_class0": 0.8649760109664153,
+    "recall_class1": 0.969842357779301,
+    "uar_macro_recall": 0.9174091843728581,
+    "confusion_matrix": [
+      [
+        3786,
+        591
+      ],
+      [
+        132,
+        4245
+      ]
+    ]
+  },
+  {
+    "experiment": "scratch_ft_paper_split_2",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_2",
+    "accuracy": 0.8824537354352296,
+    "recall_class0": 0.96938542380626,
+    "recall_class1": 0.7955220470641993,
+    "uar_macro_recall": 0.8824537354352296,
+    "confusion_matrix": [
+      [
+        4243,
+        134
+      ],
+      [
+        895,
+        3482
+      ]
+    ]
+  },
+  {
+    "experiment": "scratch_ft_paper_split_3",
+    "checkpoint": "checkpoint-best.pth",
+    "split_type": "paper_split_3",
+    "accuracy": 0.8875942426319396,
+    "recall_class0": 0.9328307059629883,
+    "recall_class1": 0.8423577793008911,
+    "uar_macro_recall": 0.8875942426319396,
+    "confusion_matrix": [
+      [
+        4083,
+        294
+      ],
+      [
+        690,
+        3687
+      ]
+    ]
+  }
+]

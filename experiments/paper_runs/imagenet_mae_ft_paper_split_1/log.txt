@@ -1,0 +1,12 @@
+{"train_lr": 1.8702411167512684e-05, "train_loss": 0.5719092762107172, "client": "client_1.csv", "epoch": 0, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 1.8703241895261854e-05, "train_loss": 0.5684521106859097, "client": "client_2.csv", "epoch": 0, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 1.8710021321961617e-05, "train_loss": 0.5646334421088193, "client": "client_3.csv", "epoch": 0, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 1.870976394849786e-05, "train_loss": 0.5551082617863053, "client": "client_4.csv", "epoch": 0, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 1.8708881578947366e-05, "train_loss": 0.5617551869598397, "client": "client_5.csv", "epoch": 0, "inner_epoch": 0, "n_parameters": 85800194}
+{"test_loss": 0.18114017979343877, "test_acc1": 96.43591501028101, "epoch": 0, "n_parameters": 85800194}
+{"train_lr": 5.6202411167512684e-05, "train_loss": 0.4426237043692981, "client": "client_1.csv", "epoch": 1, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 5.620324189526184e-05, "train_loss": 0.44848802250965575, "client": "client_2.csv", "epoch": 1, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 5.6210021321961624e-05, "train_loss": 0.4403436027292504, "client": "client_3.csv", "epoch": 1, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 5.620976394849785e-05, "train_loss": 0.44736656917522905, "client": "client_4.csv", "epoch": 1, "inner_epoch": 0, "n_parameters": 85800194}
+{"train_lr": 5.6208881578947376e-05, "train_loss": 0.4418125566944741, "client": "client_5.csv", "epoch": 1, "inner_epoch": 0, "n_parameters": 85800194}
+{"test_loss": 0.1370326454893951, "test_acc1": 97.97806716929404, "epoch": 1, "n_parameters": 85800194}

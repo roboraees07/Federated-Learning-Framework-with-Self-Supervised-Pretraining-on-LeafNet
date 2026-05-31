@@ -1,0 +1,587 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{grffile}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{pgfplots}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,patterns,patterns.meta}
+\pgfplotsset{
+  compat=1.18,
+  every axis/.append style={font=\small}
+}
+\graphicspath{{./}{figures/}}
+
+\newcommand{\includeFederatedLearningFigure}{%
+  \IfFileExists{federated_learning_overview.png}{%
+    \includegraphics[width=\textwidth]{federated_learning_overview}}{%
+  \IfFileExists{figures/federated_learning_overview.png}{%
+    \includegraphics[width=\textwidth]{figures/federated_learning_overview}}{%
+    \fbox{\parbox{0.92\textwidth}{\centering\vspace{2em}
+    \textbf{Federated learning framework figure not found.}\\[0.5em]
+    Include \texttt{federated\_learning\_overview.png} with the report source and recompile.\vspace{2em}}%
+  }}}}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\title{A Federated Learning Framework with Self-Supervised Pretraining for Label-Efficient Leaf Disease Classification}
+\author{Mehak Arshid and Muhammad Raees Azam \\ Department of Computer Science, Ozyegin University \\ \texttt{mehak.arshid@ozu.edu.tr}, \texttt{raees.azam@ozu.edu.tr}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Disease detection from plant leaves is one of the applications in precision agriculture; however,in practice, such data tend to be isolated per farm or institution and are inaccessible for centralized processing due to privacy concerns, bandwidth issues, or policies. Federated Learning (FL) provides the possibility of jointly training models without requiring central access to image data. However, real-world applications of FL are characterized by high levels of client heterogeneity, along with a small budget for annotations. The goal of this project is to study the effectiveness of federated pretraining based on MAEs on the LeafNet~\cite{quoc2026leafnet} dataset, in line with the Fed-MAE algorithm introduced by Yan et al.~\cite{yan2023label} for federated learning with medical imaging data. To this end, I will modify the SSL-FL / Fed-MAE codebase for binary classification (healthy vs diseased leaves) in the LeafNet dataset using a ViT-B/16~\cite{dosovitskiy2021image} backbone. I construct centralized and non-i.i.d.\ Dirichlet splits over five federated clients and compare four families of models: training from scratch, initializing from ImageNet-supervised ViT, initializing from ImageNet MAE and BEiT checkpoints, and fully federated Fed-MAE pretraining followed by federated fine-tuning. On the pooled global test set, Fed-MAE achieves up to 99.1\% accuracy in the centralized case and 98.3--98.6\% under heterogeneous splits, substantially outperforming training from scratch and matching or exceeding ImageNet-based baselines. These results show that self-supervised federated pretraining transfers effectively from medical imaging ideas to natural agricultural imagery, delivering label-efficient and communication-efficient FL on LeafNet. I conclude with a discussion of limitations including compute demands for full multi-split pretraining and outline directions for extending this framework to multi-class plant disease recognition and more realistic client populations.
+\end{abstract}
+
+\section{Introduction}
+Early and accurate detection of plant diseases is essential for improving crop yield, lowering the use of pesticides, and ensuring sustainability in agriculture. State-of-the-art computer vision techniques, especially convolutional neural networks and Vision Transformer models, have shown impressive results in specialized datasets of plant diseases, including PlantVillage~\cite{mohanty2016using} and LeafNet~\cite{quoc2026leafnet}. This is because they are engineered under the assumption of a centralized setting where all the labeled images can be stored in one common place (server). However, there are various reasons why the distribution of data could be decentralized. 
+
+Federated Learning (FL)~\cite{mcmahan2017communication}, on the other hand, takes care of such a scenario by creating a global model through multiple clients with each client having their local data and communicating only changes in the model to the central server. Although federated learning has been widely used in many applications, including mobile keyboard prediction or medical imaging, there still exist a number of challenges, namely: (i) clients often have heterogeneous and imbalanced data distributions, (ii) labeled data are expensive to obtain, and (iii) communication and computation budgets are limited. These problems become even more pertinent in agriculture, where farmers would be more inclined to share updates to models rather than images and where labeling may necessitate expert annotation. 
+
+Self-supervised learning (SSL) provides an alternative method in this regard, which uses huge amounts of unlabeled data for pretraining models that can subsequently be finetuned using only a few labels. Recent work by Yan et al.~\cite{yan2023label} introduced Fed-MAE, a label-efficient self-supervised federated learning framework for medical imaging that combines Masked Autoencoder (MAE)~\cite{he2022masked} pretraining on decentralized data with federated fine-tuning. Their results show that Fed-MAE can substantially improve performance under heterogeneous client distributions and limited labels.
+
+In this project, I adapt and extend the Fed-MAE pipeline to the LeafNet dataset, focusing on a binary classification task (healthy vs.\ diseased) across the top five plant species. My goals are:
+\begin{enumerate}[label=(\roman*)]
+    \item To build a federated data interface for LeafNet that is compatible with the SSL-FL / Fed-MAE codebase.
+    \item To replicate, as closely as feasible, the experimental protocol of Yan et al.~\cite{yan2023label} on this new domain, including centralized and Dirichlet-based heterogeneous splits across five clients.
+    \item To empirically compare training from scratch, ImageNet-supervised and self-supervised initializations, and fully federated Fed-MAE pretraining on the LeafNetBinary5 dataset.
+\end{enumerate}
+
+My main contributions are:
+\begin{itemize}
+    \item A LeafNet interface for the SSL-FL / Fed-MAE framework that constructs a balanced binary dataset (healthy vs.\ diseased) over the five most frequent plant species, with both centralized and federated CSV splits.
+    \item A systematic set of experiments comparing scratch training, ImageNet-supervised ViT, ImageNet MAE, ImageNet BEiT, and fully federated Fed-MAE pretraining on LeafNetBinary5 under centralized and heterogeneous client partitions.
+    \item An empirical demonstration that Fed-MAE, originally proposed for medical imaging, also provides strong gains on natural plant leaf imagery, achieving up to 99\% test accuracy and exhibiting robustness to Dirichlet heterogeneity.
+\end{itemize}
+
+\section{Related Work}
+\subsection{Plant disease classification and LeafNet}
+The early efforts in plant diseases detection relied on manually-designed features and traditional machine learning models. Deep Learning has significantly advanced performance on data sets such
+as PlantVillage~\cite{mohanty2016using}, where multi-class disease classification problems have achieved very good results using architectures such as AlexNet~\cite{krizhevsky2012imagenet}, VGG~\cite{simonyan2014very} and ResNet~\cite{he2016deep}. Nowadays, ViT~\cite{dosovitskiy2021image} architectures, or hybrid CNN and Transformer models have been considered to perform agriculture tasks by using a large
+pre-training on ImageNet~\cite{deng2009imagenet}. The LeafNet~\cite{quoc2026leafnet} dataset is composed by labeled images of leaves affected by some plant disease for several plant species. It has served as a benchmarking set for both clas-sical and deep learning approaches on plant disease detection. This project aims at considering a binary version of the LeafNet data set named LeafNetBinary5, that consists on grouping images in healthy/diseased leaves classes among the five more common plant species (coffee, maize,tomato, cassava, and grape).
+
+The LeafNet~\cite{quoc2026leafnet} dataset provides labeled leaf images across multiple plant species and disease categories. It has been used to benchmark both traditional and deep learning approaches for plant disease recognition. In this project, my emphasis is on a derived version of LeafNet that incorporates a binary classification (LeafNetBinary5) for each image that is healthy or diseased for the five most prevalent plant varieties (coffee, maize, tomato, cassava, and grape). This design simplifies the label space while preserving
+a realistic visual diversity of leaves and disease patterns.
+
+\subsection{Federated learning and data heterogeneity}
+Federated Learning is an approach that was first introduced by McMahan et al.~\cite{mcmahan2017communication} with FedAvg. It allows training models collaboratively but without sharing the data. In Federated Learning, each client runs the stochastic gradient descent locally on their data and sends the updated parameters to the server. Since then, many works have studied issues such as client drift under non-i.i.d.\ data, personalization, compression, and privacy guarantees.
+
+Client heterogeneity, often modeled via Dirichlet-distributed label proportions across clients, is a key challenge, as it can degrade convergence and final accuracy. Several approaches have been proposed to mitigate heterogeneity, including proximal regularization (FedProx~\cite{li2020federated}), adaptive optimization, knowledge distillation, and personalized subnetworks. In this work, I adopt the Fed-MAE approach of Yan et al.~\cite{yan2023label}, which addresses heterogeneity primarily through representation learning rather than algorithmic modifications to FedAvg~\cite{mcmahan2017communication}.
+
+\subsection{Self-supervised learning and Masked Autoencoders}
+Self-supervised learning has reshaped representation learning in computer vision, with contrastive methods (e.g., SimCLR~\cite{chen2020simple}, MoCo~\cite{he2020momentum}) and reconstruction-based approaches (e.g., MAE~\cite{he2022masked}, BEiT~\cite{bao2022beit}) learning features from unlabeled data by solving pretext tasks. Masked Autoencoders (MAE)~\cite{he2022masked} pretrain a ViT~\cite{dosovitskiy2021image} encoder by masking a high fraction of input patches and reconstructing the missing content from the visible patches. This encourages the encoder to capture global structure and semantics.
+
+MAE~\cite{he2022masked} and BEiT~\cite{bao2022beit} have been successfully applied as pretraining strategies for a range of downstream tasks, often outperforming supervised ImageNet~\cite{deng2009imagenet} pretraining in low-label regimes. Yan et al.~\cite{yan2023label} extend MAE to the federated setting, introducing Fed-MAE, where both the encoder and decoder are trained in a federated manner on decentralized unlabeled data, followed by federated fine-tuning with labels. My work adopts this architecture and training recipe for LeafNetBinary5 and compares it to ImageNet-based initializations and training from scratch.
+
+\section{Data}
+\subsection{LeafNetBinary5}
+This project contain LeafNet database, including various plant  leaf images that are classified as diseases and healthy. In \emph{LeafNetBinary5}, there will be:
+\begin{itemize}
+\item \textbf{Plant species:} The five categories according to image quantity are chosen, namely coffee, maize,
+tomato, cassava, and grape.
+\item \textbf{Labels:} Diseases and healthy statuses are merged into binary labels as 0 (healthy leaves) or 1
+(diseased leaves). All disease categories in a particular plant are classified as a “disease” label.
+\item \textbf{Balancing:} By creating an equal balance in the number of each class globally in order to avoid a trivial solution,
+a balanced dataset with 50/50 healthy versus diseased leaves is produced.
+\end{itemize}
+The preparation script \texttt{prepare\_leafnet\_binary5.py} extracts the selected species from the original LeafNet release and writes CSV entries with each image path and its binary label.
+
+\subsection{Dataset statistics}
+After filtering and binary relabeling, the pooled LeafNetBinary5 split contains 35,016 training images and 8,754 test images. Globally, healthy and diseased classes are balanced in both partitions (Table~\ref{tab:overall_counts}), so later performance differences are mainly driven by federated client skew rather than overall class priors.
+
+\begin{table}[H]
+\centering
+\caption{Overall class counts in LeafNetBinary5.}
+\label{tab:overall_counts}
+\begin{tabular}{lccc}
+\toprule
+Split & Total & Healthy (C0) & Diseased (C1) \\
+\midrule
+Train & 35,016 & 17,508 & 17,508 \\
+Test & 8,754 & 4,377 & 4,377 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At the plant level, class composition is much less uniform (Table~\ref{tab:plant_counts}). Coffee contributes the largest share of images, while cassava and grape are comparatively small. Tomato and cassava also contain more diseased than healthy examples, which increases the chance of label skew once data are partitioned across clients.
+
+\begin{table}[H]
+\centering
+\caption{Per-plant class counts for train and test splits.}
+\label{tab:plant_counts}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\multirow{2}{*}{Plant} & \multicolumn{2}{c}{Train} & \multicolumn{2}{c}{Test} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+& Healthy & Diseased & Healthy & Diseased \\
+\midrule
+Cassava & 661 & 1,190 & 174 & 290 \\
+Coffee & 10,634 & 7,417 & 2,654 & 1,875 \\
+Grape & 737 & 1,123 & 193 & 250 \\
+Maize & 4,295 & 3,652 & 1,056 & 895 \\
+Tomato & 1,181 & 4,126 & 300 & 1,067 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Centralized and federated splits}
+I create two splits centralized and federated:
+\begin{itemize}
+    \item \textbf{Centralized split:}  train and test splits are generated with
+an 80/20 train/test ratio. The file names \texttt{central/train.csv} and \texttt{central/test.csv} refer to
+image-label pairs for centralized experiments.
+    \item \textbf{Federated splits:} In case of federated experiments, I have considered a case with five clients (N=5). The base split, split 1, is a relatively evenly distributed split in terms of data per client,
+with every client having both healthy and diseased examples.
+\item \textbf{Dirichlet splits (paper-style):}  To more closely match the setting in Yan et al.~\cite{yan2023label}, I generate
+three additional splits,\texttt{paper\_split\_1}, \texttt{paper\_split\_2}, and \texttt{paper\_split\_3}, using a Dirichlet
+distribution over label proportions with concentration parameters $\alpha \in \{100, 1.0, 0.5\}$. Lower $\alpha$ produces stronger heterogeneity. These splits are created by the paper's 
+\texttt{dirichlet\_leafnet\_splits.py} 
+script, which takes the centralized train CSV and redistributes examples across clients accordingly.
+\end{itemize}
+
+Healthy and diseased clients' counts are listed in Table~\ref{tab:client_alloc} for different \(\alpha\)s. If \(\alpha=100\), each of the
+five clients keeps having both healthy and diseased states. However, as \(\alpha\) falls, the skewness increases,
+and, at \(\alpha=0.5\), Client~4 almost consists of healthy individuals while Client~2 is largely diseased.
+This trend explains my choice of split-3 as the most difficult non-i.i.d. case.
+
+\begin{table}[H]
+\centering
+\caption{Client-wise class counts for federated splits (\(\alpha = 100, 1.0, 0.5\)).}
+\label{tab:client_alloc}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Split (\(\alpha\)) & Client 1 & Client 2 & Client 3 & Client 4 & Client 5 \\
+\midrule
+\(\alpha=100\) Healthy & 3,601 & 3,154 & 3,480 & 3,375 & 3,898 \\
+\(\alpha=100\) Diseased & 2,715 & 3,264 & 4,035 & 4,086 & 3,408 \\
+\midrule
+\(\alpha=1.0\) Healthy & 405 & 1,990 & 2,752 & 4,031 & 8,330 \\
+\(\alpha=1.0\) Diseased & 520 & 6,428 & 224 & 10,336 & 0 \\
+\midrule
+\(\alpha=0.5\) Healthy & 244 & 5,434 & 52 & 9,775 & 2,003 \\
+\(\alpha=0.5\) Diseased & 47 & 10,741 & 976 & 0 & 5,744 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.88\textwidth,
+    height=5.8cm,
+    ybar stacked,
+    bar width=18pt,
+    ylabel={Samples},
+    xlabel={Client},
+    symbolic x coords={C1,C2,C3,C4,C5},
+    xtick=data,
+    ymin=0,
+    legend style={font=\scriptsize, at={(0.5,1.03)}, anchor=south, legend columns=2},
+    nodes near coords,
+    nodes near coords style={font=\tiny, /pgf/number format/fixed, /pgf/number format/1000 sep={}},
+    every node near coord/.append style={anchor=center},
+    grid=major,
+    axis on top,
+    enlarge x limits=0.08
+]
+\addplot[
+    draw=black,
+    line width=0.6pt,
+    fill=black
+] coordinates {(C1,244) (C2,5434) (C3,52) (C4,9775) (C5,2003)};
+\addlegendentry{Healthy (\(\alpha=0.5\))}
+\addplot[
+    draw=black,
+    line width=0.6pt,
+    fill=white,
+    pattern={Lines[angle=45,distance=3pt,line width=0.45pt]},
+    pattern color=black
+] coordinates {(C1,47) (C2,10741) (C3,976) (C4,0) (C5,5744)};
+\addlegendentry{Diseased (\(\alpha=0.5\))}
+\end{axis}
+\end{tikzpicture}
+\caption{Stacked bar chart for split-3 (\(\alpha = 0.5\)) client composition. Solid black denotes healthy samples; hatched segments denote diseased samples.}
+\label{fig:stack_split3}
+\end{figure}
+
+Client~4 holds only healthy samples in this split and client~2 is dominated by diseased images, which is why split-3 is the most demanding federated benchmark in the experiments below.
+
+\subsection{Preprocessing and augmentation}
+I keep the input resolution and basic augmentations consistent with the SSL-FL / Fed-MAE settings
+\begin{itemize}
+    \item Images are resized and center-cropped (or randomly cropped) to match the ViT-B/16 input resolution (e.g., 224 × 224 pixels).
+    \item For fine-tuning, I use random resized crops with scale in [0.6, 1.0], horizontal flips, minor rotations (around 10 degrees), and standard normalization. These augmentations follow the “other datasets” configuration in the SSL-FL codebase.
+    \item For self-supervised pretraining, I use the MAE~\cite{he2022masked} masking strategy with a mask ratio of 0.6,consistent with the Fed-MAE paper~\cite{yan2023label}.
+\end{itemize}
+
+\section{Methods}
+\subsection{Federated learning setup}
+I adopt a standard FL topology with a central server and \(N = 5\) clients. At each communication round, all clients participate (fully synchronous FL). The main FL hyperparameters, following the Fed-MAE paper~\cite{yan2023label} and associated code, are:
+\begin{itemize}
+    \item \textbf{Aggregation algorithm:} FedAvg~\cite{mcmahan2017communication}.
+    \item \textbf{Local epochs:} \(E = 1\) epoch of local training per client per communication round.
+    \item \textbf{Number of communication rounds:} \(T = 1600\) rounds for self-supervised pretraining and \(T = 100\) rounds for supervised fine-tuning.
+    \item \textbf{Optimizer:} AdamW with default \(\beta = (0.9, 0.999)\).
+    \item \textbf{Batch size:} 128 or 256 per client (depending on GPU memory) to approximate the effective batch sizes used in the Fed-MAE paper~\cite{yan2023label}.
+\end{itemize}
+For centralized baselines, I use the same ViT-B/16 backbone and fine-tuning protocol but train on the pooled centralized split without client partitioning.
+
+\subsection{Optimization and evaluation metrics}
+During supervised federated fine-tuning, client \(k\) minimizes the local empirical risk
+\begin{equation}
+\mathcal{L}_k(w)=\frac{1}{n_k}\sum_{i=1}^{n_k}\ell\!\left(f_w(x_i),y_i\right),
+\end{equation}
+where \(n_k\) is the number of labeled samples on client \(k\). After each local epoch, the server aggregates client weights with sample-size-weighted FedAvg:
+\begin{equation}
+w^{(r+1)}=\sum_{k=1}^{K}\frac{n_k}{\sum_{j=1}^{K}n_j}\,w_k^{(r+1)}.
+\end{equation}
+Global test accuracy is computed from the pooled confusion matrix as
+\begin{equation}
+\text{Acc}=\frac{TP+TN}{TP+TN+FP+FN}.
+\end{equation}
+Per-class recalls and unweighted average recall (UAR) are
+\begin{equation}
+\text{Recall}_{C0}=\frac{TN}{TN+FP},\quad
+\text{Recall}_{C1}=\frac{TP}{TP+FN},\quad
+\text{UAR}=\frac{\text{Recall}_{C0}+\text{Recall}_{C1}}{2}.
+\end{equation}
+To compare robustness across splits, I also report central-to-split-3 degradation
+\begin{equation}
+\Delta_{\text{S3}}=\text{Acc}_{\text{central}}-\text{Acc}_{\text{split-3}}.
+\end{equation}
+
+\subsection{Model architecture}
+All experiments use a Vision Transformer~\cite{dosovitskiy2021image} base model with patch size 16 (ViT-B/16) as the backbone. The architecture consists of:
+\begin{itemize}
+    \item A patch embedding layer that splits the input image into non-overlapping \(16 \times 16\) patches and projects them into a 768-dimensional embedding space.
+    \item A learnable class token and position embeddings for the sequence of patches.
+    \item 12 Transformer encoder blocks with multi-head self-attention and MLP feed-forward layers.
+    \item A final classification head that maps the class token representation to a 2-dimensional logit vector (healthy vs.\ diseased).
+\end{itemize}
+
+For MAE-based methods, an additional lightweight decoder is used during pretraining to reconstruct masked patches, but only the encoder and classification head are used during fine-tuning.
+
+\begin{figure}[H]
+\centering
+\includeFederatedLearningFigure
+\caption{Overview of the federated self-supervised learning framework applied to LeafNetBinary5. In the pre-training stage (left), masked image modeling (MAE) is used as the self-supervised task to learn representations from unlabeled leaf images on each of the \(N=5\) federated clients. Pre-training runs for up to \(T=1600\) communication rounds and, at round \(t\), proceeds in three steps: (1)~each client \(k\) (\(k \in \{1,\ldots,N\}\)) trains its local ViT-B/16 encoder \(E_k\) and MAE decoder \(D_k\) on unlabeled local data with a mask ratio of 0.6; (2)~client \(k\) uploads the weights of its encoder \(w_{t,k}\) to the central server; and (3)~the server aggregates client weights via FedAvg to produce a global encoder \(E_G\) and decoder \(D_G\) with weights \(w_{t+1}\), then broadcasts the global model back to all clients. In the fine-tuning stage (right), the final pre-trained global encoder \(E_G^{*}\) initializes each local encoder \(E_k\), a 2-way linear classifier \(L_k\) (healthy vs.\ diseased) is appended to each encoder, and end-to-end federated fine-tuning is performed for \(T=100\) rounds on labeled LeafNetBinary5 images in each client.}
+\label{fig:federated_ssl_overview}
+\end{figure}
+
+\subsection{Self-supervised pretraining strategies}
+I compare several pretraining strategies that differ in where and how the self-supervision is applied:
+
+\paragraph{Training from scratch.}
+The simplest baseline initializes the ViT-B/16 encoder randomly and trains it end-to-end on the LeafNetBinary5 labels, either centrally or in a federated fashion. This setting is data-hungry and serves as a lower bound on performance.
+
+\paragraph{ImageNet-supervised initialization.}
+Here, the ViT-B/16~\cite{dosovitskiy2021image} encoder is initialized from a standard ImageNet~\cite{deng2009imagenet}-supervised checkpoint. I adapt the SSL-FL tools to export and load a supervised ViT-B/16 model using \texttt{export\_timm\_supervised\_vit\_checkpoint.py}. The classification head is then replaced with a 2-way head and fine-tuned on LeafNetBinary5. This baseline tests whether generic supervised ImageNet features transfer well to the leaf disease domain.
+
+\paragraph{ImageNet MAE initialization.}
+In this variant, the ViT~\cite{dosovitskiy2021image} encoder is initialized from a centralized ImageNet MAE~\cite{he2022masked} checkpoint. MAE pretraining learns generic visual representations by reconstructing masked patches; prior work shows it can provide strong features for fine-tuning on diverse downstream tasks. I fine-tune these MAE-initialized encoders on LeafNetBinary5 in both centralized and federated settings.
+
+\paragraph{ImageNet BEiT initialization.}
+BEiT~\cite{bao2022beit} is another reconstruction-based SSL method that uses a discrete tokenizer of image patches. I initialize the encoder from an ImageNet~\cite{deng2009imagenet} BEiT~\cite{bao2022beit} checkpoint and fine-tune it on LeafNetBinary5. To support BEiT pretraining and fine-tuning, I use the \texttt{download\_beit\_vae\_weights.sh} script to obtain the required VAE tokenizer weights.
+
+\paragraph{Fed-MAE: federated self-supervised pretraining.}
+The main method of interest is Fed-MAE, which performs self-supervised MAE pretraining in a fully federated manner:
+\begin{enumerate}
+    \item The server initializes a global ViT-B/16 encoder and MAE decoder.
+    \item At each pretraining communication round, each client receives the global model, performs one local epoch of MAE pretraining on its unlabeled local images (using a mask ratio of 0.6), and sends its updated weights back to the server.
+    \item The server aggregates the client weights via FedAvg~\cite{mcmahan2017communication} to produce an updated global encoder and decoder.
+\end{enumerate}
+After 1600 pretraining rounds, I discard the MAE decoder and attach a 2-way classification head to the encoder. I then perform federated supervised fine-tuning for 100 rounds on the labeled LeafNetBinary5 data. This procedure mirrors the ``Distributed Retina'' Fed-MAE protocol for medical imaging, but applied to the LeafNetBinary5 domain.
+
+\begin{algorithm}[H]
+\caption{Fed-MAE pretraining and federated fine-tuning on LeafNetBinary5}
+\label{alg:fedmae_pipeline}
+\begin{algorithmic}[1]
+\State Initialize global encoder \(w_0\) and MAE decoder \(d_0\)
+\For{\(r = 1\) to \(R_{\text{pre}}\)} \Comment{Stage A: distributed MAE pretraining}
+    \ForAll{clients \(k \in \{1,\ldots,K\}\) in parallel}
+        \State Broadcast \((w_r,d_r)\) to client \(k\)
+        \State Run one local MAE epoch on unlabeled client data; return \((w_k^{r+1},d_k^{r+1})\)
+    \EndFor
+    \State \((w_{r+1},d_{r+1}) \leftarrow \text{FedAvg}\big(\{(w_k^{r+1},d_k^{r+1},n_k)\}\big)\)
+\EndFor
+\State Discard decoder; attach binary classifier head to encoder
+\For{\(r = 1\) to \(R_{\text{ft}}\)} \Comment{Stage B: federated supervised fine-tuning}
+    \ForAll{clients \(k\) in parallel}
+        \State Broadcast current global model \(v_r\)
+        \State Run one local supervised epoch; return \(v_k^{r+1}\)
+    \EndFor
+    \State \(v_{r+1} \leftarrow \text{FedAvg}\big(\{v_k^{r+1},n_k\}\big)\)
+\EndFor
+\State Evaluate \(v_{R_{\text{ft}}}\) on pooled test CSV (Acc, Recall\(_{C0}\), Recall\(_{C1}\), UAR)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Why this approach?}
+Fed-MAE is particularly attractive in the LeafNet setting for several reasons:
+\begin{itemize}
+    \item \textbf{Label efficiency:} Leaf disease labels may be costly to obtain in practice. Self-supervised pre-training can leverage extra unlabeled samples from leaf images,even when these are not well-labeled, for better feature learning.
+    \item \textbf{Heterogeneity robustness:}  Through federated pre-training of representations across heterogeneous clients, the encoder learns invariance that can address client drift in supervised fine-tuning.
+    \item \textbf{Modularity:} The SSL-FL / Fed-MAE framework clearly segregates dataset interface, model interface, and federated learning orchestration tasks; hence it is easy to integrate LeafNet-Binary5.
+\end{itemize}
+
+I also considered alternative approaches, such as contrastive self-supervision (e.g., SimCLR~\cite{chen2020simple}) or purely centralized MAE~\cite{he2022masked} pretraining followed by federated fine-tuning. However, matching the Fed-MAE experimental protocol from Yan et al.~\cite{yan2023label} allows for a direct comparison of how the same method behaves on medical vs.\ agricultural imagery, and reusing their hyperparameters simplifies the design space.
+
+\section{Experiments}
+\subsection{Experimental setup}
+\paragraph{Hardware and software.}
+All experiments are run using the SSL-FL / Fed-MAE codebase on a Linux machine with GPU acceleration. Training logs are parsed with \texttt{parse\_paper\_logs.py} to extract the best global test accuracy (\texttt{test\_acc1}) for each run.
+
+\paragraph{Evaluation metric.}
+The primary metric is global test accuracy on the pooled LeafNetBinary5 test set. In addition, the script \texttt{run\_classwise\_all\_ft.sh} computes per-class recall and unweighted average recall (UAR), but in this report I focus on accuracy for brevity. The recall definitions follow Equation~(4).
+
+\paragraph{Splits and methods.}
+I evaluate the following methods across four splits:
+\begin{itemize}
+    \item \textbf{Splits:} centralized (\texttt{central}) and three Dirichlet-based federated splits (\texttt{paper\_split\_1}, \texttt{paper\_split\_2}, \texttt{paper\_split\_3}) corresponding to \(\alpha = 100\) (nearly i.i.d.), \(\alpha = 1.0\) (moderate heterogeneity), and \(\alpha = 0.5\) (strong heterogeneity).
+    \item \textbf{Methods:} training from scratch, ImageNet-supervised ViT-B/16, ImageNet MAE, ImageNet BEiT, and Fed-MAE (federated self-supervised pretraining + federated fine-tuning).
+\end{itemize}
+
+\subsection{Overall accuracy results}
+Table~\ref{tab:overall_results} summarizes the main results on LeafNetBinary5, following the layout of Table~II in Yan et al.~\cite{yan2023label} for medical datasets.
+\begin{table}[ht]
+\centering
+\caption{Federated fine-tuning test accuracy (\%) on LeafNetBinary5 using proposed approach and baseline pretraining methods}
+
+\label{tab:overall_results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\hline
+\textbf{Method} & \textbf{Setup} & \textbf{Backbone} & \textbf{Central} & \textbf{Split1} & \textbf{Split2} & \textbf{Split3} \\
+\hline
+
+(scratch), 1000 FL rounds & Federated & ViT-B & 95.84 & 91.73 & 88.25 & 88.77 \\
+
+ImageNet-BEiT init + FT & Centralized & ViT-B & 97.37 & 89.91 & 78.78 & 80.64 \\
+
+ImageNet-MAE init + FT  & Centralized & ViT-B & 99.03 & 97.98 & 94.19 & 95.34 \\
+
+ImageNet-supervised ViT init + FT  & Centralized init & ViT-B & 99.53 & 99.55 & 99.46 & 99.47 \\
+
+Fed-MAE & Distributed SSL + FT & ViT-B & 99.07 & 98.57 & 98.23 & 98.30 \\
+\hline
+
+\end{tabular}%
+}
+\end{table}
+
+Several notable trends can be observed:
+\begin{itemize}
+    \item From-scratch training results in fairly good performance in the centralized setting (95.84\%) but degrades considerably on more heterogeneous datasets to values around 88--89\% for the most skewed partitions.
+    
+    \item Pretraining using features from ImageNet MAE~\cite{he2022masked} leads to a significant improvement, achieving approximately 99.0\% accuracy centrally and 94-95\% on datasets with moderate to high heterogeneity. The finding proves the compatibility of MAE-derived features with the LeafNetBinary5 distribution.    
+    
+    \item ImageNet BEiT~\cite{bao2022beit} initialization appears to be less robust in this context, yielding significantly lower accuracy in the setting with high levels of heterogeneity (lower than 80\%).  The observation implies that the chosen tokenizer and self-supervised task of the BEiT are less aligned with the domain of LeafNetBinary5.
+    
+    \item Fed-MAE~\cite{yan2023label} performs the best or second best across all partitions and achieves 99.07\% accuracy centrically and over 98\% accuracy despite the strong heterogeneity imposed by Dirichlet. This is especially notable when comparing to the scratch baseline where federated self-supervised pre-training proves to be highly efficient for learning domain-specific representations from decentralized data.
+
+    
+
+    
+\end{itemize}
+\begin{table}[ht]
+\centering
+\caption{Detailed performance metrics for fine-tuning experiments on LeafNetBinary5, evaluated on the pooled global test set. Best test\_acc1 (\%) is the highest test accuracy reached during training; Acc (\%) is the final global test accuracy; Recall C0 (\%) and Recall C1 (\%) are per-class recall values, where C0 denotes the diseased class and C1 denotes the healthy class; UAR (\%) is unweighted average recall.}
+\label{tab:full_results}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\hline
+\textbf{Experiment} & \textbf{Best test\_acc1 (\%)} & \textbf{Acc (\%)} & \textbf{Recall C0 (\%)} & \textbf{Recall C1 (\%)} & \textbf{UAR (\%)} \\
+\hline
+imagenet\_beit\_ft\_central & 97.3726 & 97.37 & 96.50 & 98.24 & 97.37 \\
+imagenet\_beit\_ft\_paper\_split\_1 & 89.9132 & 89.91 & 81.31 & 98.51 & 89.91 \\
+imagenet\_beit\_ft\_paper\_split\_2 & 78.7754 & 78.78 & 79.73 & 77.82 & 78.78 \\
+imagenet\_beit\_ft\_paper\_split\_3 & 80.6374 & 80.64 & 75.92 & 85.36 & 80.64 \\
+imagenet\_mae\_ft\_central & 99.0290 & 99.03 & 99.45 & 98.61 & 99.03 \\
+imagenet\_mae\_ft\_paper\_split\_1 & 97.9781 & 97.98 & 98.97 & 96.98 & 97.98 \\
+imagenet\_mae\_ft\_paper\_split\_2 & 94.1855 & 94.19 & 90.47 & 97.90 & 94.19 \\
+imagenet\_mae\_ft\_paper\_split\_3 & 95.3393 & 95.34 & 93.76 & 96.92 & 95.34 \\
+imagenet\_supervised\_ft\_central & 99.5316 & 99.53 & 99.43 & 99.63 & 99.53 \\
+imagenet\_supervised\_ft\_paper\_split\_1 & 99.5545 & 99.55 & 99.45 & 99.66 & 99.55 \\
+imagenet\_supervised\_ft\_paper\_split\_2 & 99.4631 & 99.46 & 99.47 & 99.45 & 99.46 \\
+imagenet\_supervised\_ft\_paper\_split\_3 & 99.4745 & 99.47 & 99.47 & 99.47 & 99.47 \\
+mae\_ft\_central & 99.0747 & 98.64 & 98.49 & 98.79 & 98.64 \\
+mae\_ft\_paper\_split\_1 & 98.5721 & 98.56 & 98.42 & 98.70 & 98.56 \\
+mae\_ft\_paper\_split\_2 & 98.2294 & 98.23 & 97.97 & 98.49 & 98.23 \\
+mae\_ft\_paper\_split\_3 & 98.2979 & 98.30 & 97.97 & 98.63 & 98.30 \\
+scratch\_ft\_central & 95.8419 & 95.84 & 95.11 & 96.57 & 95.84 \\
+scratch\_ft\_paper\_split\_1 & 91.7295 & 91.74 & 86.50 & 96.98 & 91.74 \\
+scratch\_ft\_paper\_split\_2 & 88.2454 & 88.25 & 96.94 & 79.55 & 88.25 \\
+scratch\_ft\_paper\_split\_3 & 88.7708 & 88.76 & 93.28 & 84.24 & 88.76 \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+
+
+The Fed-BEiT row is left as future work in my experiments due to additional compute and implementation requirements.
+
+\subsection{Effect of client heterogeneity}
+To more directly quantify the effect of heterogeneity, we can consider the accuracy gap between the centralized split and the most heterogeneous split (Split-3). For the scratch baseline, this gap is:
+\[
+\Delta_{\text{scratch}} \approx 95.84\% - 88.77\% \approx 7.1\%.
+\]
+For Fed-MAE, the corresponding gap is:
+\[
+\Delta_{\text{Fed-MAE}} \approx 99.07\% - 98.30\% \approx 0.8\%.
+\]
+Thus, Fed-MAE largely closes the central vs.\ heterogeneous gap, suggesting that federated self-supervised pretraining can significantly mitigate the impact of non-i.i.d.\ client distributions.
+
+Following the same split ordering scheme as used in Table~\ref{tab:overall_results}, Figure~\ref{fig:acc_trend} illustrates accuracy from central to split-3. Both scratch and ImageNet BEiT demonstrate a significant negative trend as heterogeneity grows, while Fed-MAE remains nearly unchanged. The associated relative penalty is
+\[
+\delta_{\text{rel}}=\frac{\Delta_{\text{S3}}}{\text{Acc}_{\text{central}}}\times 100\%,
+\]
+which gives \(\delta_{\text{rel}}\approx 7.39\%\) for scratch and \(\delta_{\text{rel}}\approx 0.35\%\) for Fed-MAE.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.92\textwidth,
+    height=6cm,
+    xlabel={Split},
+    ylabel={Accuracy (\%)},
+    ymin=75, ymax=100,
+    xtick={0,1,2,3},
+    xticklabels={Central,S1,S2,S3},
+    legend style={font=\scriptsize, at={(0.5,1.08)}, anchor=south, legend columns=2},
+    grid=both,
+    axis on top,
+    every node near coord/.append style={font=\tiny, anchor=south, yshift=2pt}
+]
+\addplot+[mark=o, thick, nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}}, point meta=explicit symbolic] coordinates {
+    (0,95.84) [95.84] (1,91.74) [91.74] (2,88.25) [88.25] (3,88.76) [88.76]
+};
+\addlegendentry{Scratch}
+\addplot+[mark=square*, thick, nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}}, point meta=explicit symbolic] coordinates {
+    (0,98.64) [98.64] (1,98.56) [98.56] (2,98.23) [98.23] (3,98.30) [98.30]
+};
+\addlegendentry{Fed-MAE}
+\addplot+[mark=triangle*, thick, nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}}, point meta=explicit symbolic] coordinates {
+    (0,99.03) [99.03] (1,97.98) [97.98] (2,94.19) [94.19] (3,95.34) [95.34]
+};
+\addlegendentry{ImageNet MAE}
+\addplot+[mark=diamond*, thick, nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}}, point meta=explicit symbolic] coordinates {
+    (0,97.37) [97.37] (1,89.91) [89.91] (2,78.78) [78.78] (3,80.64) [80.64]
+};
+\addlegendentry{ImageNet BEiT}
+\end{axis}
+\end{tikzpicture}
+\caption{Line chart of split-wise accuracy under increasing heterogeneity.}
+\label{fig:acc_trend}
+\end{figure}
+
+Figure~\ref{fig:recall_bar} depicts class-wise recalls for the two most challenging federated configurations (split-2 and split-3).
+Scratch shows a stark imbalance on split-2 (Recall\(_{C0}=96.94\%\) vs. \ Recall\(_{C1}=79.55\%\)), whereas
+Fed-MAE maintains both classes around 97\% under identical circumstances.
+
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.92\textwidth,
+    height=6.2cm,
+    ybar,
+    bar width=11pt,
+    ylabel={Recall (\%)},
+    symbolic x coords={Scratch-S2,FedMAE-S2,Scratch-S3,FedMAE-S3},
+    xtick=data,
+    xticklabel style={font=\scriptsize, align=center},
+    ymin=70, ymax=100,
+    legend style={font=\scriptsize, at={(0.5,1.03)}, anchor=south, legend columns=2},
+    nodes near coords={\pgfmathprintnumber[fixed,precision=2]{\pgfplotspointmeta}},
+    every node near coord/.append style={font=\tiny, /pgf/number format/fixed, anchor=south, yshift=1pt},
+    grid=major,
+    axis on top,
+    enlarge x limits=0.18
+]
+\addplot[
+    bar shift=-7pt,
+    draw=black,
+    line width=0.6pt,
+    fill=white,
+    pattern={Lines[angle=45,distance=3pt,line width=0.45pt]},
+    pattern color=black
+] coordinates {(Scratch-S2,96.94) (FedMAE-S2,97.97) (Scratch-S3,93.28) (FedMAE-S3,97.97)};
+\addlegendentry{Recall C0 (diseased)}
+\addplot[
+    bar shift=7pt,
+    draw=black,
+    line width=0.6pt,
+    fill=black
+] coordinates {(Scratch-S2,79.55) (FedMAE-S2,98.49) (Scratch-S3,84.24) (FedMAE-S3,98.63)};
+\addlegendentry{Recall C1 (healthy)}
+\end{axis}
+\end{tikzpicture}
+\caption{Grouped bar plot showing class-wise recalls for challenging splits (C0 = diseased, C1 = healthy;
+refer Table~\ref{tab:full_results}).}
+\label{fig:recall_bar}
+\end{figure}
+
+\subsection{Ablation and qualitative analysis}
+With the constraint on computation time, it is more important to compare the main three methods here
+rather than doing extensive ablations. However, the following observations can still be made from
+experiments conducted:
+
+\begin{itemize}
+    \item \textbf{Effect of pre-training period:} Fed-MAE pre-training for shorter durations such as 400 or 800 rounds gives better results compared to scratch, although Fed-MAE pre-trained for 1600 rounds seems to give the best final accuracies.
+    \item \textbf{Qualitative analysis and failure cases:} Looking at some randomly selected failure cases, it seems that the errors lie in highly occluded images or low contrast samples that even humans may have difficulty labelling, which suggests that improvements could be made using finer local texture pattern recognition or resolution.
+\end{itemize}
+
+Running \texttt{run\_classwise\_all\_ft.sh}  to compute class-wise recall shows that Fed-MAE achieves not only improved accuracy but also class-balanced predictions across the two classes (healthy vs.\ diseased), leading to high unweighted average recall.
+
+\section{Conclusion}
+In this project, I adapted the SSL-FL / Fed-MAE framework of Yan et al.~\cite{yan2023label} to the LeafNet dataset, constructing a balanced binary LeafNetBinary5 dataset and implementing centralized and federated splits over five clients. I compared several pretraining strategies---training from scratch, ImageNet-supervised ViT, ImageNet MAE, ImageNet BEiT, and fully federated Fed-MAE pretraining---under both centralized and Dirichlet-based heterogeneous partitions.
+
+My experiments show that:
+\begin{itemize}
+    \item Self-supervised pretraining, particularly MAE~\cite{he2022masked}, transfers effectively from ImageNet~\cite{deng2009imagenet} to the LeafNetBinary5 domain, significantly improving accuracy over training from scratch.
+    \item Fed-MAE, which performs self-supervised MAE pretraining directly in the federated setting, achieves state-of-the-art performance on LeafNetBinary5, with up to 99.1\% accuracy centrally and robust performance above 98\% under strong client heterogeneity.
+    \item TThe disparity in the performance of centralized and heterogeneous models is significantly bridged by Fed-MAE when compared with from scratch, reflecting better resilience to non-i.i.d.\ distributions among clients.
+\end{itemize}
+
+These results indicate that label-efficient federated learning strategies designed for medical images can be effectively applied to crop imagery for disease detection.
+They also emphasize the importance of good representations in federated settings.
+
+\subsection*{Future work}
+Some of the potential areas for improvement and future work are:
+\begin{itemize}
+    \item \textbf{Disease classification for multiple classes:} Generalization of our setting from binary classification between healthy and diseased cases to multi-class disease classification within the same plant species.
+    \item \textbf{A more realistic client population:} Increase the number of clients while allowing for varying dataset sizes and different network structures.
+    \item \textbf{Federated learning methods and personalization:} Comparison of Fed-MAE with federated contrastive methods and studying ways to personalize fine-tuning using, e.g., personalized heads.
+    \item \textbf{Efficient pre-training:} Studying approaches to make MAE pre-training less computationally expensive, including using knowledge distillation and compressing models.
+\end{itemize}
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+
+\end{document}

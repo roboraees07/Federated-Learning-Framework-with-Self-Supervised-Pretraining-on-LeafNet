@@ -1,0 +1,4 @@
+{"train_lr": 1.8741430530164534e-05, "train_loss": 0.4887809590104511, "client": "train.csv", "epoch": 0, "inner_epoch": 0, "n_parameters": 85800194}
+{"test_loss": 0.1426205041743543, "test_acc1": 96.60726525017135, "epoch": 0, "n_parameters": 85800194}
+{"train_lr": 5.624143053016452e-05, "train_loss": 0.41910962426738724, "client": "train.csv", "epoch": 1, "inner_epoch": 0, "n_parameters": 85800194}
+{"test_loss": 0.1019672100180692, "test_acc1": 99.02901530728809, "epoch": 1, "n_parameters": 85800194}

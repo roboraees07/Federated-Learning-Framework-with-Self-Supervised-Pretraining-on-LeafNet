@@ -1,0 +1,2 @@
+# ImageNet init weights (.pth) are downloaded via:
+#   bash experiments/run_paper_table2_leafnet_full.sh download_weights

@@ -1,0 +1,21 @@
+# Core (PyTorch: install separately for your CUDA version)
+# See https://pytorch.org/get-started/locally/
+torch>=1.12.0
+torchvision>=0.13.0
+
+# Training & models
+timm==0.3.2
+numpy>=1.21.0
+Pillow>=9.0.0
+opencv-python-headless>=4.5.0
+
+# Fed-MAE / BEiT utilities
+einops>=0.4.0
+tensorboard>=2.10.0
+
+# Supervised ViT export (ImageNet baseline)
+# timm 0.3.2 is pinned for checkpoint compatibility
+
+# Optional: classwise metrics / plots
+scikit-learn>=1.0.0
+matplotlib>=3.5.0
